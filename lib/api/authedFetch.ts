@@ -6,23 +6,23 @@
  * inconsistent across login flows/pages.
  */
 
+import { supabase } from "@/lib/supabaseClient";
+
 export class AuthError extends Error {
   constructor(message: string = "Giriş yapmalısın.") {
     super(message);
     this.name = "AuthError";
   }
 }
-/** Read access_token from the stored session. */
-export function getAccessToken(): string | null {
-  try {
-    const raw = localStorage.getItem("travelmind_session");
-    if (!raw) return null;
-    const parsed = JSON.parse(raw);
-    return parsed?.access_token ?? null;
-  } catch {
-    return null;
-  }
-}
+
+/** Read the current access token from Supabase auth session. */
+ export async function getAccessToken(): Promise<string | null> {
+   if (!supabase) return null;
+   const {
+     data: { session },
+   } = await supabase.auth.getSession();
+   return session?.access_token ?? null;
+ }
 
 type FetchOptions = Omit<RequestInit, "headers"> & {
   headers?: Record<string, string>;
@@ -31,11 +31,13 @@ type FetchOptions = Omit<RequestInit, "headers"> & {
 /**
  * Authenticated fetch — injects Bearer token from stored session.
  */
-export function authedFetch(
+export async function authedFetch(
   url: string,
   options: FetchOptions = {}
 ): Promise<Response> {
-  const token = getAccessToken();
+  // const token = getAccessToken();
+  const token = await getAccessToken();
+
   if (!token) {
     throw new AuthError();
   }
